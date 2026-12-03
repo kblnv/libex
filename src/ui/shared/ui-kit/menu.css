@@ -1,0 +1,33 @@
+
+.menu-positioner {
+  z-index: 20;
+}
+
+.menu-content {
+  min-width: 10rem;
+  padding: 0.25rem;
+  border: 1px solid var(--rule-strong);
+  background: var(--ground-lift);
+  outline: none;
+}
+
+.menu-item {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+  cursor: pointer;
+  outline: none;
+}
+
+.menu-item-danger {
+  color: var(--danger);
+}
+
+.menu-item[data-highlighted] {
+  background: var(--rule);
+}
+
+.menu-item:active {
+  background: var(--rule);
+}
