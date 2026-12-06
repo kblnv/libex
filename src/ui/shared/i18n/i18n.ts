@@ -1,4 +1,5 @@
 import { atom } from 'nanostores'
+import type { MdWords } from '@/domain/data'
 
 export type Locale = 'ru' | 'en'
 
@@ -203,6 +204,10 @@ const ru = {
 
   'data.title': 'Данные',
   'data.export': 'Экспорт',
+  'data.exportZipTitle': 'Архив (ZIP)',
+  'data.exportZipHint': 'Полный снимок приложения: используется для полного восстановления всех данных',
+  'data.exportMdTitle': 'Markdown',
+  'data.exportMdHint': 'Текстовое описание тренировок',
   'data.usage': (p) => `Занято ${p.n} МБ в хранилище браузера`,
   'data.import': 'Импорт',
   'data.exportFailed': 'Не удалось экспортировать данные',
@@ -407,6 +412,10 @@ const en: Record<MessageKey, MessageValue> = {
 
   'data.title': 'Data',
   'data.export': 'Export',
+  'data.exportZipTitle': 'Archive (ZIP)',
+  'data.exportZipHint': 'Full snapshot of the app: used to fully restore all data',
+  'data.exportMdTitle': 'Markdown',
+  'data.exportMdHint': 'A text description of your workouts',
   'data.usage': (p) => `${p.n} MB used in browser storage`,
   'data.import': 'Import',
   'data.exportFailed': 'Failed to export data',
@@ -462,4 +471,17 @@ export function weekdayLabels(): readonly string[] {
 
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+export function mdWords(): MdWords {
+  const en = localeStore.get() === 'en'
+  return {
+    title: en ? 'libex — my workouts' : 'libex — мои тренировки',
+    days: en ? 'Days:' : 'Дни:',
+    dayLabels: WEEKDAYS[localeStore.get()],
+    sets: (n) => `${n} ${en ? (n === 1 ? 'set' : 'sets') : pluralRu(n, 'подход', 'подхода', 'подходов')}`,
+    reps: (n) => `${n} ${en ? (n === 1 ? 'rep' : 'reps') : pluralRu(n, 'повторение', 'повторения', 'повторений')}`,
+    seconds: (n) => `${n} ${en ? 'sec' : pluralRu(n, 'секунда', 'секунды', 'секунд')}`,
+    rest: (n) => `${en ? 'rest' : 'отдых'} ${n} ${en ? 'sec' : 'сек'}`,
+  }
 }

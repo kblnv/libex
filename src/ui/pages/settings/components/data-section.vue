@@ -9,7 +9,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from '@ark-ui/vue'
-import { downloadExport, ImportError, parseSnapshot } from '@/domain/data'
+import { downloadExport, downloadMdExport, ImportError, parseSnapshot } from '@/domain/data'
 import type { Snapshot } from '@/domain/data'
 import {
   assignmentsStore,
@@ -20,7 +20,7 @@ import {
   useCases,
   workoutsStore,
 } from '@/ui/store'
-import { t } from '@/ui/shared/i18n'
+import { mdWords, t } from '@/ui/shared/i18n'
 
 const { importData, resetAll } = useCases.data
 
@@ -42,18 +42,23 @@ onMounted(async () => {
 const importOpen = ref(false)
 const pendingImport = ref<{ bytes: Uint8Array; snapshot: Snapshot } | null>(null)
 
-async function exportData() {
+const exportOpen = ref(false)
+
+async function runExport(kind: 'zip' | 'md') {
+  exportOpen.value = false
   busy.value = true
   error.value = ''
   replaced.value = ''
   resetDone.value = false
   try {
-    await downloadExport({
+    const snapshot = {
       exercises: exercisesStore.get(),
       workouts: workoutsStore.get(),
       assignments: assignmentsStore.get(),
       executions: executionsStore.get(),
-    })
+    }
+    if (kind === 'zip') await downloadExport(snapshot)
+    else await downloadMdExport(snapshot, mdWords())
   } catch {
     error.value = t('data.exportFailed')
   } finally {
@@ -130,7 +135,7 @@ async function confirmReset() {
     <h2 class="home-section-title">{{ t('data.title') }}</h2>
     <p v-if="usage" class="data-usage">{{ usage }}</p>
     <div class="data-actions">
-      <button type="button" class="button button-secondary data-export" :disabled="busy" @click="exportData">
+      <button type="button" class="button button-secondary data-export" :disabled="busy" @click="exportOpen = true">
         {{ t('data.export') }}
       </button>
       <label class="button button-secondary data-import">
@@ -154,6 +159,25 @@ async function confirmReset() {
     <p v-if="replaced" class="data-replaced">{{ replaced }}</p>
     <p v-if="resetDone" class="data-replaced">{{ t('data.resetDone') }}</p>
   </section>
+
+  <DialogRoot v-model:open="exportOpen" lazy-mount unmount-on-exit>
+    <DialogBackdrop class="dialog-backdrop" />
+    <DialogPositioner class="dialog-positioner">
+      <DialogContent class="dialog-content">
+        <DialogTitle>{{ t('data.export') }}</DialogTitle>
+        <div class="export-options">
+          <button type="button" class="button button-secondary export-option export-option-zip" @click="runExport('zip')">
+            <p class="export-option-title">{{ t('data.exportZipTitle') }}</p>
+            <p class="export-option-hint">{{ t('data.exportZipHint') }}</p>
+          </button>
+          <button type="button" class="button button-secondary export-option export-option-md" @click="runExport('md')">
+            <p class="export-option-title">{{ t('data.exportMdTitle') }}</p>
+            <p class="export-option-hint">{{ t('data.exportMdHint') }}</p>
+          </button>
+        </div>
+      </DialogContent>
+    </DialogPositioner>
+  </DialogRoot>
 
   <DialogRoot v-model:open="confirmOpen" lazy-mount unmount-on-exit>
     <DialogBackdrop class="dialog-backdrop" />
@@ -253,5 +277,31 @@ async function confirmReset() {
 
 .data-import-counts {
   font-variant-numeric: tabular-nums;
+}
+
+.export-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.export-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.export-option p {
+  margin: 0;
+  text-align: left;
+}
+
+.export-option-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
 }
 </style>

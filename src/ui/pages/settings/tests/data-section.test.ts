@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildZip, downloadExport } from '@/domain/data'
+import { buildZip, downloadExport, downloadMdExport } from '@/domain/data'
 import { exercisesStore, loadAll } from '@/ui/store'
 import DataSection from '@/ui/pages/settings/components/data-section.vue'
 
@@ -10,7 +10,7 @@ const resetAll = vi.hoisted(() => vi.fn())
 
 vi.mock('@/domain/data', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/domain/data')>()
-  return { ...actual, downloadExport: vi.fn(async () => {}) }
+  return { ...actual, downloadExport: vi.fn(async () => {}), downloadMdExport: vi.fn(async () => {}) }
 })
 vi.mock('@/application/data', () => ({
   createDataUseCases: () => ({ importData, exportSnapshot: vi.fn(), resetAll }),
@@ -52,17 +52,60 @@ describe('DataSection', () => {
     expect(wrapper.find('.data-usage').exists()).toBe(false)
   })
 
-  it('exports the current state on the export button click', async () => {
+  it('export opens a format dialog with two described options', async () => {
+    const wrapper = mount(DataSection)
+
+    await wrapper.find('.data-export').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.dialog-content').attributes('data-state')).toBe('open')
+    expect(wrapper.text()).toContain('Архив (ZIP)')
+    expect(wrapper.text()).toContain('Полный снимок приложения: используется для полного восстановления всех данных')
+    expect(wrapper.text()).toContain('Markdown')
+    expect(wrapper.text()).toContain('Текстовое описание тренировок')
+    expect(downloadExport).not.toHaveBeenCalled()
+    expect(downloadMdExport).not.toHaveBeenCalled()
+  })
+
+  it('choosing ZIP downloads the backup zip with the current state', async () => {
     exercisesStore.set([{ id: 'e1', name: 'Squats', description: '' }])
     const wrapper = mount(DataSection)
 
     await wrapper.find('.data-export').trigger('click')
+    await flushPromises()
+    await wrapper.find('.export-option-zip').trigger('click')
     await flushPromises()
 
     expect(downloadExport).toHaveBeenCalledTimes(1)
     expect(vi.mocked(downloadExport).mock.calls[0]?.[0].exercises).toEqual([
       { id: 'e1', name: 'Squats', description: '' },
     ])
+    expect(downloadMdExport).not.toHaveBeenCalled()
+  })
+
+  it('choosing Markdown downloads the md zip with locale words', async () => {
+    const wrapper = mount(DataSection)
+
+    await wrapper.find('.data-export').trigger('click')
+    await flushPromises()
+    await wrapper.find('.export-option-md').trigger('click')
+    await flushPromises()
+
+    expect(downloadMdExport).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(downloadMdExport).mock.calls[0]?.[0].workouts).toEqual([])
+    expect(vi.mocked(downloadMdExport).mock.calls[0]?.[1].title).toBe('libex — мои тренировки')
+    expect(downloadExport).not.toHaveBeenCalled()
+  })
+
+  it('the format dialog closes when an option is chosen', async () => {
+    const wrapper = mount(DataSection)
+
+    await wrapper.find('.data-export').trigger('click')
+    await flushPromises()
+    await wrapper.find('.export-option-md').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.dialog-content').exists()).toBe(false)
   })
 
   it('import of a broken file shows the error text without the dialog and does not reload data', async () => {

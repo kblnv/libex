@@ -5,7 +5,7 @@ import type { Exercise } from '@/domain/exercises'
 import type { Execution } from '@/domain/log'
 import type { Assignment } from '@/domain/schedule'
 import type { Workout } from '@/domain/workouts'
-import { buildManifest, buildZip } from './export'
+import { buildManifest, buildMarkdown, buildMdZip, buildZip } from './export'
 
 const photoBytes = new Uint8Array([10, 20, 30, 40])
 const exerciseWithBlob: Exercise = {
@@ -31,7 +31,12 @@ const exerciseWithVideo: Exercise = {
 const workout: Workout = {
   id: 'w-1',
   name: 'Upper body',
-  slots: [{ exerciseId: 'ex-1', sets: 3, reps: 10, restSeconds: 60 }],
+  slots: [
+    { exerciseId: 'ex-1', sets: 3, reps: 10, restSeconds: 60 },
+    { exerciseId: 'ex-2', sets: 2, reps: 12 },
+    { exerciseId: 'ex-3', sets: 1, seconds: 45 },
+    { exerciseId: 'ex-4', sets: 4, reps: 10 },
+  ],
   weekdays: [0, 2],
 }
 const assignment: Assignment = { id: 'a-1', workoutId: 'w-1', date: '2026-12-03' }
@@ -108,5 +113,83 @@ describe('buildZip', () => {
     expect(files['photos/ex-2.jpg']).toBeUndefined()
     expect(files['photos/ex-3.jpg']).toBeUndefined()
     expect(Object.keys(files).sort()).toEqual(['manifest.json', 'photos/ex-1.jpg'])
+  })
+})
+
+const words = {
+  title: 'My workouts',
+  days: 'Days:',
+  dayLabels: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
+  sets: (n: number) => `${n} sets`,
+  reps: (n: number) => `${n} reps`,
+  seconds: (n: number) => `${n} sec`,
+  rest: (n: number) => `rest ${n} sec`,
+}
+
+describe('buildMarkdown', () => {
+  it('renders each workout with numbered slots, schedule and rest', () => {
+    const md = buildMarkdown(snap, words)
+    expect(md).toContain('# My workouts')
+    expect(md).toContain('## Upper body')
+    expect(md).toContain('Days: Mo, We')
+    expect(md).toContain('1. **Pull-ups** — 3 sets × 10 reps · rest 60 sec')
+  })
+
+  it('renders seconds slots and exercise description as a quote', () => {
+    const md = buildMarkdown(
+      {
+        ...snap,
+        workouts: [
+          { ...workout, name: 'Hold', slots: [{ exerciseId: 'ex-3', sets: 3, seconds: 45 }, { exerciseId: 'ex-1', sets: 1, reps: 5 }] },
+        ],
+      },
+      words,
+    )
+    expect(md).toContain('1. **Plank** — 3 sets × 45 sec')
+    expect(md).toContain('> wide grip')
+  })
+
+  it('photoBlob becomes a relative photos/ link, photoLink a direct link, videoLink the name link', () => {
+    const md = buildMarkdown(snap, words)
+    expect(md).toContain('![Pull-ups](photos/ex-1.jpg)')
+    expect(md).toContain('![Squats](https://img.example/squat.jpg)')
+    expect(md).toContain('**[Push-ups](https://video.example/push-ups.mp4)**')
+  })
+
+  it('continuation lines are indented to the list item content column', () => {
+    const md = buildMarkdown(snap, words)
+    expect(md).toContain('1. **Pull-ups** — 3 sets × 10 reps · rest 60 sec\n   ![Pull-ups](photos/ex-1.jpg)\n   > wide grip')
+  })
+
+  it('contains no ids, assignments or executions; empty snapshot yields just the title', () => {
+    const md = buildMarkdown({ exercises: [], workouts: [], assignments: [], executions: [] }, words)
+    expect(md).toBe('# My workouts')
+    expect(buildMarkdown(snap, words)).not.toContain('e-1')
+  })
+
+  it('reps win over seconds; markdown special chars pass through unescaped', () => {
+    const md = buildMarkdown(
+      {
+        ...snap,
+        exercises: [{ id: 'ex-5', name: 'We*rd [name]', description: '' }],
+        workouts: [{ ...workout, name: 'X', slots: [{ exerciseId: 'ex-5', sets: 1, reps: 5, seconds: 30 }] }],
+      },
+      words,
+    )
+    expect(md).toContain('1. **We*rd [name]** — 1 sets × 5 reps')
+  })
+
+  it('skips slots whose exercise is missing from the library', () => {
+    const md = buildMarkdown({ ...snap, exercises: [] }, words)
+    expect(md).not.toContain('1.')
+  })
+})
+
+describe('buildMdZip', () => {
+  it('contains workouts.md and photo files, without manifest.json', async () => {
+    const zip = unzipSync(await buildMdZip(snap, words))
+    expect(Object.keys(zip).sort()).toEqual(['photos/ex-1.jpg', 'workouts.md'])
+    expect(strFromU8(zip['workouts.md']!)).toContain('# My workouts')
+    expect(new Uint8Array(zip['photos/ex-1.jpg']!)).toEqual(photoBytes)
   })
 })

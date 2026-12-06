@@ -32,4 +32,26 @@ describe('i18n locale', () => {
     setLocale('en')
     expect(document.documentElement.lang).toBe('en')
   })
+
+  it('mdWords pluralizes ru and uses ru weekday labels', async () => {
+    const { setLocale, mdWords } = await import('../i18n')
+
+    setLocale('ru')
+    const w = mdWords()
+    expect(w.title).toBe('libex — мои тренировки')
+    expect(w.dayLabels[0]).toBe('Пн')
+    expect(w.sets(1)).toBe('1 подход')
+    expect(w.sets(3)).toBe('3 подхода')
+    expect(w.sets(5)).toBe('5 подходов')
+    expect(w.reps(2)).toBe('2 повторения')
+    expect(w.seconds(45)).toBe('45 секунд')
+    expect(w.rest(60)).toBe('отдых 60 сек')
+
+    setLocale('en')
+    const e = mdWords()
+    expect(e.title).toBe('libex — my workouts')
+    expect(e.rest(60)).toBe('rest 60 sec')
+    expect(e.sets(1)).toBe('1 set')
+    expect(e.dayLabels[0]).toBe('Mo')
+  })
 })
